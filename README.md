@@ -25,7 +25,7 @@ uv run xenonmcp          # stdio MCP server
 Register it with Claude Code:
 
 ```powershell
-claude mcp add xenonmcp -e XENONMCP_CONSOLE=<devkit name or IP> -- uv run --directory C:\Users\titleos\source\repos\XenonMCP xenonmcp
+claude mcp add xenonmcp -e XENONMCP_CONSOLE=<devkit name or IP> -- uv run --directory C:\Users\username\source\repos\XenonMCP xenonmcp
 ```
 
 - `XENONMCP_CONSOLE` picks the console at startup. Without it, the model calls `console_select` first.

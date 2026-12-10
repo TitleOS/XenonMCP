@@ -10,6 +10,10 @@ An MCP (Model Context Protocol) server that lets LLMs drive an Xbox 360. It supp
 > unit-tested offline. The read-only tools have also been run against a Bad Update console with the XBDM
 > plugin and Aurora.
 
+> If you own an RGH and/or XDK and can test not only the MCP tools but plugin against the consoles, please do so and open a PR with the results.
+> This can easily be done with the test_rgh_pr tool for RGH consoles with the plugin loaded through DashLaunch, and test_xdk_pr tool for official or shadowbooted
+> XDK consoles. Copy and paste the pre-redated results into a new PR on the GitHub repo named "RGH Test Results" or "XDK Test Results" accordingly. Thanks!
+
 ## Running it
 
 ```powershell
@@ -70,7 +74,7 @@ Expose the XDK debug API as MCP tools so an LLM can inspect and control a devkit
 
 ## xbdm.dll
 
-This repo includes `xbdm.dll` from the Xbox 360 SDK (`bin\x64\xbdm.dll`):
+This repo includes `xbdm.dll` from the Xbox 360 21256.12 SDK tested against Xbox 360 version 17559. (`bin\x64\xbdm.dll`):
 
 | Field | Value |
 | --- | --- |
@@ -81,7 +85,7 @@ This repo includes `xbdm.dll` from the Xbox 360 SDK (`bin\x64\xbdm.dll`):
 
 Export areas include console connection and info, memory read/write, thread and breakpoint debugging, module and symbol lookup, file system operations, gamepad automation, screenshots, profiling, network capture/emulation and crash dump reading.
 
-`xbdm.dll` is proprietary Microsoft software, included here only because this repository is private.
+`xbdm.dll` is proprietary Microsoft software and all rights are abandoned or otherwise NOT claimed on it. It is provided as a reference tool. Swap the dll with your target version if required. 
 
 ## License
 

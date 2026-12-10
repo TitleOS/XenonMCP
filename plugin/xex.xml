@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- System DLL, unencrypted so retail-kernel consoles (RGH / Bad Update) can load it.
+     imagexex only accepts system DLL bases in the 64 KB-page system range; 0x80E00000 sits in the
+     unmapped gap between the kernel (0x80040000) and xam (0x815F0000) on kernel 17559. -->
+<xex>
+  <sysdll/>
+  <baseaddr addr="0x80E00000"/>
+  <format>
+    <unencrypted/>
+    <compressed/>
+  </format>
+</xex>

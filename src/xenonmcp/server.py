@@ -19,6 +19,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from .aurora import Aurora, AuroraConfig, AuroraError, bmp_to_rgb
 from .commands import Commands
 from .gamepad import Gamepad, PadState
+from .plugin import PluginError, PluginGamepad, find_plugin
 from .imaging import dds_to_png, downscale, png_encode
 from .xbdm import Connection, Xbdm, XbdmError
 
@@ -44,6 +45,9 @@ class Target:
     kind: str = "xdk"
     variant: str | None = None
     xbdm_plugin: bool = False
+    input_backend: str | None = None  # "autoinput" (devkit XBDM), "plugin" (XenonMCP.xex) or None
+    plugin: dict | None = None
+    scanned: bool = False
 
     @property
     def has_xbdm(self) -> bool:
@@ -120,10 +124,46 @@ def _cmds() -> Commands:
     return _session()[1]
 
 
-def _pad() -> Gamepad:
-    _session()
-    assert _conn is not None
-    return Gamepad(_conn.send, _conn.send_binary)
+PLUGIN_HINT = (
+    "Gamepad input needs the XenonMCP console plugin (plugin/build/XenonMCP.xex) on jailbroken consoles. "
+    "Load it (DashLaunch plugin slot), then run console_rescan."
+)
+
+
+def _detect_input(t: Target) -> dict:
+    """Work out how gamepad input can reach this console and remember it on the target."""
+    t.input_backend, t.plugin, t.scanned = None, None, True
+    if t.kind == "xdk":
+        t.input_backend = "autoinput"
+        return {"gamepad": "devkit XBDM autoinput"}
+    if not t.has_xbdm:
+        return {"gamepad": "unavailable: needs the XBDM plugin plus the XenonMCP plugin. " + PLUGIN_HINT}
+    try:
+        found = find_plugin(_cmds())
+    except (XbdmError, PluginError) as e:
+        return {"gamepad": f"unavailable: plugin scan failed ({e}). " + PLUGIN_HINT}
+    if not found:
+        return {"gamepad": "unavailable: XenonMCP plugin not loaded. " + PLUGIN_HINT}
+    t.input_backend, t.plugin = "plugin", found
+    info = {"gamepad": "XenonMCP plugin", "plugin_mailbox": f"0x{found['mailbox']:08x}"}
+    try:
+        info["plugin_status"] = PluginGamepad(_cmds(), found["mailbox"]).status()
+    except (XbdmError, PluginError) as e:
+        info["plugin_status"] = {"error": str(e)}
+    return info
+
+
+def _pad():
+    t = _current_target()
+    if not t.scanned:
+        _detect_input(t)
+    if t.input_backend == "autoinput":
+        _session()
+        assert _conn is not None
+        return Gamepad(_conn.send, _conn.send_binary)
+    if t.input_backend == "plugin" and t.plugin:
+        return PluginGamepad(_cmds(), t.plugin["mailbox"])
+    raise PermissionError(f"gamepad input is not available on {t.host}. {PLUGIN_HINT}")
 
 
 def tool(fn):
@@ -133,7 +173,7 @@ def tool(fn):
     def wrapper(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except (XbdmError, AuroraError, PermissionError, ValueError, OSError) as e:
+        except (XbdmError, AuroraError, PluginError, PermissionError, ValueError, OSError) as e:
             raise ToolError(str(e)) from e
 
     return mcp.tool()(wrapper)
@@ -197,7 +237,15 @@ def console_select(
             out["aurora_plugin"] = _aurora_client().nova.get("/plugin")
         except AuroraError as e:
             out["aurora_error"] = str(e)
+    out.update(_detect_input(t))
     return out
+
+
+@tool
+def console_rescan() -> dict:
+    """Re-check the selected console's capabilities, for example after loading the XenonMCP plugin."""
+    t = _current_target()
+    return {"target": t.host, "kind": t.kind, **_detect_input(t)}
 
 
 @tool
@@ -595,6 +643,28 @@ def pad_sequence(steps: list[PadStep], user: int = 0) -> dict:
 def pad_set_state(state: PadStep, user: int = 0) -> dict:
     """Hold a controller state until changed (duration_ms is ignored). Send an empty state to let go."""
     return {"result": _pad().set_state(user, state.state())}
+
+
+@tool
+def pad_hook_status() -> dict:
+    """State of the XenonMCP plugin's input hook on a jailbroken console (installed, calls seen, bound slots)."""
+    p = _pad()
+    if not isinstance(p, PluginGamepad):
+        return {"hook": "not used: this console takes input through devkit XBDM autoinput"}
+    return p.status()
+
+
+@tool
+def pad_hook_remove() -> dict:
+    """Remove the XenonMCP plugin's input hook, restoring the console's own controller path exactly.
+
+    Use before latency-sensitive play (rhythm games, for example). All virtual pads are released.
+    The next pad_bind reinstalls the hook.
+    """
+    p = _pad()
+    if not isinstance(p, PluginGamepad):
+        return {"result": "nothing to remove: devkit XBDM autoinput does not hook input"}
+    return {"result": p.unhook()}
 
 
 @tool

@@ -60,8 +60,16 @@ Gamepad input sends its 12-byte packets with `DmSendBinary` after the text comma
 | Gamepad | `pad_bind`, `pad_release`, `pad_press`, `pad_sequence`, `pad_set_state`, `pad_queue_status`, `pad_queue_clear`, `pad_input_owner` |
 | Aurora (jailbroken only) | `aurora_status` (CPU/DVD keys redacted), `aurora_console_keys` (needs `confirm`), `aurora_achievements`, `aurora_launch_title`, `aurora_pause_title`, `aurora_power` |
 | Raw | `xbdm_command` (read-only verbs run directly; anything else needs `confirm`) |
+| Input hooks (jailbroken + XenonMCP plugin) | `pad_hook_status`, `pad_hook_remove` |
 
 Not built yet: debug event notifications.
+
+## Console plugin (jailbroken consoles)
+
+Jailbroken consoles' XBDM has no `autoinput`, so gamepad input goes through `XenonMCP.xex`, a small
+DashLaunch plugin (`plugin/`, build with `plugin\build.ps1` and the XDK). It hooks xam's
+`XamInputGetState` and `XamInputGetKeystrokeEx` once the server arms it. `pad_hook_remove` restores
+both for latency-sensitive games.
 
 ## Goal
 

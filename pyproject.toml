@@ -8,6 +8,8 @@ dependencies = ["mcp>=2.3,<3"]
 
 [project.scripts]
 xenonmcp = "xenonmcp.server:main"
+xenonmcp-test-xdk-pr = "xenonmcp.prtest:xdk_main"
+xenonmcp-test-rgh-pr = "xenonmcp.prtest:rgh_main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

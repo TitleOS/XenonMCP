@@ -1,0 +1,51 @@
+# XenonMCP's Windows build on Neuron: the full test suite, including the test that loads the real xbdm.dll, and
+# the console plugin (XenonMCP.xex) built with the Xbox 360 XDK installed there. Both go up as workflow artifacts;
+# releases are made by hand.
+#
+# The XDK is proprietary and Windows-only, so only Neuron can build the plugin. This job uses the
+# `neuron-windows` host-mode runner (setup in Hail's eng/runners/neuron-windows.md). That runner is registered to
+# titleos/Hail only, so this workflow waits in the queue until the owner also registers it to titleos/XenonMCP.
+# It is its own workflow so it never holds up the Linux CI.
+#
+# Steps use Windows PowerShell explicitly (`bash` on Neuron's PATH can resolve to WSL), and every native exit code
+# is checked, because PowerShell does not stop on one by itself.
+
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  win-x64:
+    runs-on: neuron-windows
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Test (including the real xbdm.dll)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          uv sync
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv run pytest -q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build the console plugin with the XDK
+        run: |
+          $ErrorActionPreference = 'Stop'
+          powershell -NoProfile -ExecutionPolicy Bypass -File plugin/build.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Copy-Item plugin/build/XenonMCP.xex artifacts/
+          (Get-FileHash artifacts/XenonMCP.xex -Algorithm SHA256).Hash | Set-Content artifacts/XenonMCP.xex.sha256
+
+      - name: Upload the plugin
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: xenonmcp-plugin-${{ github.sha }}
+          path: artifacts/

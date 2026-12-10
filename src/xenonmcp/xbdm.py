@@ -30,11 +30,36 @@ LINE_BUF = 4096
 MAX_LINES = 100_000
 
 
-def default_dll_path() -> Path:
+XDK_DEFAULT = Path(r"C:\Program Files (x86)\Microsoft Xbox 360 SDK")
+
+
+def dll_candidates() -> list[Path]:
+    """Where to look for the x64 xbdm.dll, most specific first.
+
+    1. XENONMCP_XBDM_DLL, if set (used as is, even if missing, so a typo is reported rather than hidden).
+    2. The repository root, when running from a checkout or an editable install.
+    3. The current directory (a non-editable install run from the checkout, as CI does).
+    4. The XDK's own copy: %XEDK%\bin\x64, then the default XDK install folder.
+    The wheel does not ship the DLL (it is Microsoft's), so an installed copy needs 2-4 or the variable.
+    """
     env = os.environ.get("XENONMCP_XBDM_DLL")
     if env:
-        return Path(env)
-    return Path(__file__).resolve().parents[2] / "xbdm.dll"
+        return [Path(env)]
+    out = [Path(__file__).resolve().parents[2] / "xbdm.dll", Path.cwd() / "xbdm.dll"]
+    xedk = os.environ.get("XEDK")
+    if xedk:
+        out.append(Path(xedk) / "bin" / "x64" / "xbdm.dll")
+    out.append(XDK_DEFAULT / "bin" / "x64" / "xbdm.dll")
+    return list(dict.fromkeys(out))
+
+
+def default_dll_path() -> Path:
+    candidates = dll_candidates()
+    for p in candidates:
+        if p.is_file():
+            return p
+    tried = "\n  ".join(str(p) for p in candidates)
+    raise FileNotFoundError(f"xbdm.dll not found; set XENONMCP_XBDM_DLL. Looked in:\n  {tried}")
 
 
 class Xbdm:

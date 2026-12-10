@@ -196,3 +196,25 @@ def test_server_registers_tools():
 
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     assert {"console_select", "memory_read", "fs_list", "xbdm_command", "console_reboot"} <= names
+
+
+def test_dll_search_order(tmp_path, monkeypatch):
+    from xenonmcp import xbdm
+
+    monkeypatch.delenv("XENONMCP_XBDM_DLL", raising=False)
+    monkeypatch.delenv("XEDK", raising=False)
+    monkeypatch.setattr(xbdm, "XDK_DEFAULT", tmp_path / "nowhere")
+    # A non-editable install: the package's parents hold no DLL, but the working directory (the checkout) does.
+    monkeypatch.setattr(xbdm, "__file__", str(tmp_path / "site-packages" / "xenonmcp" / "xbdm.py"))
+    work = tmp_path / "checkout"
+    work.mkdir()
+    (work / "xbdm.dll").write_bytes(b"MZ")
+    monkeypatch.chdir(work)
+    assert xbdm.default_dll_path() == work / "xbdm.dll"
+
+    monkeypatch.chdir(tmp_path)  # nothing anywhere: a clear error naming every place searched
+    with pytest.raises(FileNotFoundError, match="XENONMCP_XBDM_DLL"):
+        xbdm.default_dll_path()
+
+    monkeypatch.setenv("XENONMCP_XBDM_DLL", str(tmp_path / "custom.dll"))
+    assert xbdm.dll_candidates() == [tmp_path / "custom.dll"]

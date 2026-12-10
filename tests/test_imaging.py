@@ -51,6 +51,7 @@ def test_screenshot_tool_returns_image(monkeypatch, tmp_path):
             with open(path, "wb") as f:
                 f.write(make_dds(2, 2, [0x00102030] * 4, X8R8G8B8))
 
+    monkeypatch.setattr(server, "_target", server.Target("devkit"))
     monkeypatch.setattr(server, "_session", lambda: (FakeXbdm(), None))
     out = tmp_path / "shot.png"
     result = asyncio.run(server.mcp.call_tool("screenshot", {"save_path": str(out)}))

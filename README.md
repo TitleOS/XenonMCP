@@ -1,9 +1,14 @@
 # XenonMCP
 
-An MCP (Model Context Protocol) server that lets LLMs drive an Xbox 360 development kit through `xbdm.dll`, the Xbox Debug Monitor client library from the Xbox 360 XDK.
+An MCP (Model Context Protocol) server that lets LLMs drive an Xbox 360. It supports two kinds of console:
 
-> Status: first working server. It has 42 tools, all built on XBDM text commands. They are unit-tested
-> offline but not yet tried against a real console.
+- **XDK devkits**, through `xbdm.dll`, the Xbox Debug Monitor client library from the Xbox 360 XDK.
+- **Jailbroken retail consoles** (RGH/JTAG or Bad Update) running the Aurora dashboard, through Aurora's NOVA
+  web API and FTP server. XBDM tools also work on these when the XBDM plugin is loaded.
+
+> Status: first working server. It has 48 tools: 42 over XBDM and 6 over Aurora. All of them are
+> unit-tested offline. The read-only tools have also been run against a Bad Update console with the XBDM
+> plugin and Aurora.
 
 ## Running it
 
@@ -19,7 +24,13 @@ Register it with Claude Code:
 claude mcp add xenonmcp -e XENONMCP_CONSOLE=<devkit name or IP> -- uv run --directory C:\Users\titleos\source\repos\XenonMCP xenonmcp
 ```
 
-- `XENONMCP_CONSOLE` picks the devkit at startup. Without it, the model calls `console_select` first.
+- `XENONMCP_CONSOLE` picks the console at startup. Without it, the model calls `console_select` first.
+- `XENONMCP_CONSOLE_KIND` is `xdk` (default) or `jailbroken`. `XENONMCP_VARIANT` is `rgh`, `jtag` or
+  `bad_update`. Set `XENONMCP_XBDM_PLUGIN=1` when a jailbroken console also runs the XBDM plugin.
+- Aurora logins default to Aurora's stock ones (NOVA `xboxhttp`/`xboxhttp` on port 9999, FTP
+  `xboxftp`/`xboxftp` on port 21). Override them with `XENONMCP_NOVA_USER`, `_NOVA_PASSWORD`, `_NOVA_PORT`,
+  `_FTP_USER`, `_FTP_PASSWORD` and `_FTP_PORT`. These are environment variables only, so passwords never pass
+  through the model.
 - `XENONMCP_XBDM_DLL` overrides the DLL path. By default it uses the copy in this repo.
 - Every tool that changes console state needs `confirm=true`: memory writes, breakpoints, stop/go, reboot,
   file changes and non-read-only raw commands.
@@ -34,8 +45,8 @@ Gamepad input sends its 12-byte packets with `DmSendBinary` after the text comma
 
 | Group | Tools |
 | --- | --- |
-| Screen | `screenshot` (PNG image; uses the exported `DmScreenShot`, see REVERSING.md §7) |
-| Console | `console_select`, `console_info`, `console_sync_time`, `console_reboot`, `console_net_addresses` |
+| Screen | `screenshot` (PNG image: `DmScreenShot` over XBDM, see REVERSING.md §7, else Aurora's screen capture) |
+| Console | `console_select` (picks `xdk` or `jailbroken`), `console_info` (merges XBDM and Aurora data), `console_sync_time`, `console_reboot`, `console_net_addresses` |
 | Execution | `debug_stop`, `debug_go`, `threads_list`, `thread_control`, `thread_is_stopped`, `thread_context` |
 | Breakpoints | `breakpoint_set`, `breakpoint_remove`, `breakpoint_check`, `breakpoint_data` |
 | Memory | `memory_read`, `memory_write`, `memory_regions` |
@@ -43,6 +54,7 @@ Gamepad input sends its 12-byte packets with `DmSendBinary` after the text comma
 | Files | `fs_drives`, `fs_free_space`, `fs_list`, `fs_stat`, `fs_mkdir`, `fs_rename`, `fs_delete`, `fs_download`, `fs_upload` |
 | Network | `net_nic_stats`, `net_sockets` |
 | Gamepad | `pad_bind`, `pad_release`, `pad_press`, `pad_sequence`, `pad_set_state`, `pad_queue_status`, `pad_queue_clear`, `pad_input_owner` |
+| Aurora (jailbroken only) | `aurora_status` (CPU/DVD keys redacted), `aurora_console_keys` (needs `confirm`), `aurora_achievements`, `aurora_launch_title`, `aurora_pause_title`, `aurora_power` |
 | Raw | `xbdm_command` (read-only verbs run directly; anything else needs `confirm`) |
 
 Not built yet: debug event notifications.

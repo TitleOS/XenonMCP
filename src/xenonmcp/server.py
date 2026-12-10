@@ -1,4 +1,4 @@
-"""XenonMCP server: XBDM text commands exposed as MCP tools.
+"""XenonMCP server: Xbox 360 control over XBDM (devkits) and Aurora (RGH / Bad Update consoles).
 
 Tools that change console state take ``confirm``; they refuse to run unless it is true.
 """
@@ -9,41 +9,111 @@ import functools
 import os
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 from mcp.server.mcpserver import Image, MCPServer
 from pydantic import BaseModel, Field
 from mcp.server.mcpserver.exceptions import ToolError
 
+from .aurora import Aurora, AuroraConfig, AuroraError, bmp_to_rgb
 from .commands import Commands
 from .gamepad import Gamepad, PadState
-from .imaging import dds_to_png
+from .imaging import dds_to_png, downscale, png_encode
 from .xbdm import Connection, Xbdm, XbdmError
 
 mcp = MCPServer(
     "xenonmcp",
     instructions=(
-        "Controls an Xbox 360 development kit through the Xbox Debug Monitor (XBDM). Call console_select "
-        "first unless XENONMCP_CONSOLE is set. Addresses are 32-bit and may be given as 0x-prefixed hex. "
+        "Controls an Xbox 360. Two kinds of console are supported. An 'xdk' devkit is driven through the "
+        "Xbox Debug Monitor (XBDM): memory, threads, breakpoints, files, screenshots, gamepad input. A "
+        "'jailbroken' retail console (RGH/JTAG or Bad Update) running Aurora is driven through Aurora's "
+        "NOVA web API and FTP server (aurora_* tools); XBDM tools also work on it only when the XBDM "
+        "plugin is loaded (xbdm_plugin=true). Call console_select first unless XENONMCP_CONSOLE is set. "
         "Tools that change console state require confirm=true; ask the user before setting it."
     ),
 )
 
+KINDS = ("xdk", "jailbroken")
+VARIANTS = (None, "rgh", "jtag", "bad_update")
+
+
+@dataclass
+class Target:
+    host: str
+    kind: str = "xdk"
+    variant: str | None = None
+    xbdm_plugin: bool = False
+
+    @property
+    def has_xbdm(self) -> bool:
+        return self.kind == "xdk" or self.xbdm_plugin
+
+    @property
+    def has_aurora(self) -> bool:
+        return self.kind == "jailbroken"
+
+
 _state_lock = threading.Lock()
 _xbdm: Xbdm | None = None
 _conn: Connection | None = None
+_target: Target | None = None
+_aurora: Aurora | None = None
+
+
+def _env_target() -> Target | None:
+    host = os.environ.get("XENONMCP_CONSOLE")
+    if not host:
+        return None
+    return Target(host, os.environ.get("XENONMCP_CONSOLE_KIND", "xdk"), os.environ.get("XENONMCP_VARIANT") or None,
+                  os.environ.get("XENONMCP_XBDM_PLUGIN", "").lower() in ("1", "true", "yes"))
+
+
+def _current_target() -> Target:
+    global _target
+    if _target is None:
+        _target = _env_target()
+    if _target is None:
+        raise PermissionError("no console selected; call console_select first")
+    return _target
 
 
 def _session() -> tuple[Xbdm, Commands]:
+    """XBDM session for the selected console; refuses consoles without XBDM."""
     global _xbdm, _conn
+    t = _current_target()
+    if not t.has_xbdm:
+        raise PermissionError(
+            f"{t.host} is a {t.variant or 'jailbroken'} console without the XBDM plugin, so XBDM tools are "
+            "unavailable; use the aurora_* tools, or reselect it with xbdm_plugin=true if the plugin is loaded"
+        )
     with _state_lock:
         if _xbdm is None:
             _xbdm = Xbdm()
-            if os.environ.get("XENONMCP_CONSOLE"):
-                _xbdm.set_target(os.environ["XENONMCP_CONSOLE"])
+            _xbdm.set_target(t.host)
             _conn = Connection(_xbdm)
         assert _conn is not None
         return _xbdm, Commands(_conn.send)
+
+
+def _aurora_client() -> Aurora:
+    global _aurora
+    t = _current_target()
+    if not t.has_aurora:
+        raise PermissionError(f"{t.host} is an XDK devkit; Aurora tools are for RGH/Bad Update consoles")
+    with _state_lock:
+        if _aurora is None or _aurora.cfg.host != t.host:
+            e = os.environ
+            _aurora = Aurora(AuroraConfig(
+                host=t.host,
+                nova_port=int(e.get("XENONMCP_NOVA_PORT", 9999)),
+                nova_user=e.get("XENONMCP_NOVA_USER", "xboxhttp"),
+                nova_password=e.get("XENONMCP_NOVA_PASSWORD", "xboxhttp"),
+                ftp_port=int(e.get("XENONMCP_FTP_PORT", 21)),
+                ftp_user=e.get("XENONMCP_FTP_USER", "xboxftp"),
+                ftp_password=e.get("XENONMCP_FTP_PASSWORD", "xboxftp"),
+            ))
+        return _aurora
 
 
 def _cmds() -> Commands:
@@ -63,7 +133,7 @@ def tool(fn):
     def wrapper(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except (XbdmError, PermissionError, ValueError, OSError) as e:
+        except (XbdmError, AuroraError, PermissionError, ValueError, OSError) as e:
             raise ToolError(str(e)) from e
 
     return mcp.tool()(wrapper)
@@ -74,23 +144,76 @@ def _require(confirm: bool, what: str) -> None:
         raise PermissionError(f"{what} changes console state; call again with confirm=true once the user agrees")
 
 
+def _png_result(width: int, height: int, png: bytes, save_path: str | None, extra: dict | None = None) -> list:
+    info = {"width": width, "height": height, **(extra or {})}
+    if save_path:
+        out = Path(save_path).resolve()
+        out.write_bytes(png)
+        info["saved_to"] = str(out)
+    return [Image(data=png, format="png"), info]
+
+
 # ---- console ------------------------------------------------------------------------------
 
 
 @tool
-def console_select(name_or_ip: str) -> dict:
-    """Choose which devkit to talk to (Neighborhood name or IP address) and check that it answers."""
-    x, c = _session()
-    assert _conn is not None
-    _conn.close()
-    x.set_target(name_or_ip)
-    return {"target": x.get_target(), "debug_name": c.send("dbgname").text}
+def console_select(
+    name_or_ip: str,
+    kind: str = "xdk",
+    variant: str | None = None,
+    xbdm_plugin: bool = False,
+) -> dict:
+    """Choose the console to control and check that it answers.
+
+    kind: 'xdk' for a development kit, or 'jailbroken' for a retail console running Aurora.
+    variant (jailbroken only): 'rgh', 'jtag' or 'bad_update'. Bad Update does not survive a power
+    cycle, so a reboot or shutdown drops the exploit until it is run again.
+    xbdm_plugin: the jailbroken console also runs the XBDM plugin, so XBDM tools work on it too.
+    """
+    global _target, _xbdm, _conn, _aurora
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}")
+    if variant not in VARIANTS:
+        raise ValueError("variant must be rgh, jtag, bad_update or omitted")
+    if kind == "xdk" and (variant or xbdm_plugin):
+        raise ValueError("variant and xbdm_plugin only apply to jailbroken consoles")
+    with _state_lock:
+        if _conn is not None:
+            _conn.close()
+        _target = Target(name_or_ip, kind, variant, xbdm_plugin)
+        _aurora = None
+        if _xbdm is not None:
+            _xbdm.set_target(name_or_ip)
+    t = _target
+    out: dict = {"target": t.host, "kind": t.kind, "variant": t.variant,
+                 "backends": [b for b, ok in (("xbdm", t.has_xbdm), ("aurora", t.has_aurora)) if ok]}
+    if t.has_xbdm:
+        try:
+            out["xbdm_debug_name"] = _cmds().send("dbgname").text
+        except XbdmError as e:
+            out["xbdm_error"] = str(e)
+    if t.has_aurora:
+        try:
+            out["aurora_plugin"] = _aurora_client().nova.get("/plugin")
+        except AuroraError as e:
+            out["aurora_error"] = str(e)
+    return out
 
 
 @tool
 def console_info() -> dict:
-    """Name, console type, features, system info, XBDM version, running title, PID and clock."""
-    return _cmds().info()
+    """Identity and state of the selected console from every available backend.
+
+    XDK/XBDM: name, type, features, system info, XBDM version, running title, PID, clock.
+    Aurora: running title, system, temperatures, memory, SMC, profiles, DashLaunch, NOVA plugin.
+    """
+    t = _current_target()
+    out: dict = {"target": t.host, "kind": t.kind, "variant": t.variant}
+    if t.has_xbdm:
+        out["xbdm"] = _cmds().info()
+    if t.has_aurora:
+        out["aurora"] = _aurora_client().status()
+    return out
 
 
 @tool
@@ -131,19 +254,84 @@ def console_net_addresses() -> dict:
 def screenshot(max_width: int = 1280, save_path: str | None = None) -> list:
     """Capture what the console is displaying and return it as a PNG image.
 
+    Uses XBDM when available (exact frame buffer), otherwise Aurora's screen capture.
     max_width shrinks large frames (0 keeps full size). save_path also writes the PNG to this PC.
     """
-    x, _ = _session()
-    with tempfile.TemporaryDirectory(prefix="xenonmcp-") as tmp:
-        dds = Path(tmp) / "frame.dds"
-        x.screenshot(str(dds))
-        width, height, png = dds_to_png(dds.read_bytes(), max_width)
-    info = {"width": width, "height": height}
-    if save_path:
-        out = Path(save_path).resolve()
-        out.write_bytes(png)
-        info["saved_to"] = str(out)
-    return [Image(data=png, format="png"), info]
+    t = _current_target()
+    if t.has_xbdm:
+        x, _ = _session()
+        with tempfile.TemporaryDirectory(prefix="xenonmcp-") as tmp:
+            dds = Path(tmp) / "frame.dds"
+            x.screenshot(str(dds))
+            width, height, png = dds_to_png(dds.read_bytes(), max_width)
+        return _png_result(width, height, png, save_path, {"source": "xbdm"})
+    meta, bmp = _aurora_client().screenshot_bmp()
+    w, h, rgb = downscale(*bmp_to_rgb(bmp), max_width)
+    return _png_result(w, h, png_encode(w, h, rgb), save_path, {"source": "aurora", "capture": meta})
+
+
+# ---- Aurora (RGH / Bad Update consoles) ----------------------------------------------------
+
+
+@tool
+def aurora_status() -> dict:
+    """Running title, system info, temperatures, memory, SMC, signed-in profiles, DashLaunch and NOVA versions."""
+    return _aurora_client().status()
+
+
+@tool
+def aurora_console_keys(confirm: bool = False) -> dict:
+    """Read the console's CPU key and DVD key (secrets other tools redact).
+
+    Only call this when the user has explicitly asked for the keys in this conversation; ask first
+    otherwise. Requires confirm=true. Do not repeat the keys anywhere the user did not ask for them.
+    """
+    if not confirm:
+        raise PermissionError("the CPU and DVD keys are console secrets; call again with confirm=true only "
+                              "after the user explicitly approves reading them")
+    return _aurora_client().console_keys()
+
+
+@tool
+def aurora_achievements() -> dict:
+    """Achievements of the running title and each signed-in player's unlock state."""
+    return _aurora_client().achievements()
+
+
+@tool
+def aurora_launch_title(path: str, executable: str = "default.xex", title_type: int = 0, confirm: bool = False) -> dict:
+    """Launch a title through Aurora, e.g. path='Hdd1:\\Games\\MyGame', executable='default.xex'.
+
+    title_type: 0 xex, 1 xbe, 2 xex container (GOD), 3 xbe container, 4 XNA.
+    """
+    if title_type not in (0, 1, 2, 3, 4):
+        raise ValueError("title_type must be 0-4")
+    _require(confirm, "Launching a title")
+    _aurora_client().launch(path, executable, title_type)
+    return {"launched": f"{path.rstrip(chr(92))}\\{executable}"}
+
+
+@tool
+def aurora_pause_title(paused: bool, confirm: bool = False) -> dict:
+    """Suspend (paused=true) or resume the running title's main thread."""
+    _require(confirm, "Pausing or resuming the title")
+    _aurora_client().set_paused(paused)
+    return {"paused": paused}
+
+
+@tool
+def aurora_power(action: str, confirm: bool = False) -> dict:
+    """Reboot, shut down, or restart Aurora itself, via Aurora's FTP server.
+
+    action: 'reboot', 'shutdown' or 'restart_aurora'. On a Bad Update console a reboot or shutdown
+    removes the exploit until it is run again.
+    """
+    _require(confirm, f"Power action '{action}'")
+    t = _current_target()
+    out = {"result": _aurora_client().power(action)}
+    if t.variant == "bad_update" and action in ("reboot", "shutdown"):
+        out["note"] = "Bad Update is not persistent: rerun the exploit after the console comes back"
+    return out
 
 
 # ---- execution ----------------------------------------------------------------------------

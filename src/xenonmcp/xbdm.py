@@ -172,7 +172,10 @@ class Connection:
         text = strip_status_prefix(buf.value.decode("ascii", "replace"))
         if hr & 0x80000000:
             detail = self.x.translate(hr)
-            if text and text.lower() not in detail.lower():
+            if "unknown command" in text.lower():
+                detail = (f"this console's XBDM does not support '{command.split()[0]}' "
+                          "(older XBDM build, common on jailbroken consoles)")
+            elif text and text.lower() not in detail.lower():
                 detail = f"{detail}; console said: {text}"
             raise XbdmError(hr, detail, command)
         resp = Response(hr, text)

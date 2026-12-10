@@ -41,8 +41,23 @@ def addr(value: int | str) -> int:
 
 
 def _number(s: str) -> int:
+    """Thread IDs etc. come back as hex or as *signed* decimal (e.g. -83886072 for 0xFB000008)."""
     s = s.strip()
-    return int(s, 16) if s.lower().startswith("0x") else int(s, 10)
+    return (int(s, 16) if s.lower().startswith("0x") else int(s, 10)) & 0xFFFFFFFF
+
+
+ADDRESS_KEYS = {"base", "pdata", "start", "tlsbase", "limit", "nameaddr", "phys", "addr", "protect", "stackbase",
+                "thread_id", "check"}
+
+
+def hexify(d: dict) -> dict:
+    """Show address-like fields as 0x%08x strings, which is how people read Xbox 360 addresses."""
+    return {k: (f"0x{v & 0xFFFFFFFF:08x}" if k in ADDRESS_KEYS and isinstance(v, int) and not isinstance(v, bool) else v)
+            for k, v in d.items()}
+
+
+def ipv4(n: int) -> str:
+    return ".".join(str((n >> s) & 0xFF) for s in (24, 16, 8, 0))
 
 
 def _iso(ft: int | None) -> str | None:
@@ -108,7 +123,10 @@ class Commands:
         for key, cmd in [("debug", "getnetaddrs"), ("alt", "altaddr")]:
             try:
                 r = self.send(cmd)
-                out[key] = r.merged() or r.text
+                d = r.merged()
+                if isinstance(d.get("addr"), int):
+                    d["addr"] = ipv4(d["addr"])
+                out[key] = d or r.text
             except Exception as e:  # noqa: BLE001
                 out[key] = {"error": str(e)}
         return out
@@ -131,7 +149,7 @@ class Commands:
                     entry.update(self.send(f"threadinfo thread=0x{tid:08x}").merged())
                 except Exception as e:  # noqa: BLE001
                     entry["error"] = str(e)
-            out.append(entry)
+            out.append(hexify(entry))
         return out
 
     def thread_action(self, thread_id: int | str, action: str, exception: bool = False) -> str:
@@ -207,15 +225,15 @@ class Commands:
         return {"address": f"0x{a:08x}", "requested": len(data), "written": written}
 
     def memory_regions(self) -> list[dict]:
-        return self.send("walkmem").records()
+        return [hexify(r) for r in self.send("walkmem").records()]
 
     # ---- modules -------------------------------------------------------------------------
 
     def modules(self) -> list[dict]:
-        return self.send("modules").records()
+        return [hexify(r) for r in self.send("modules").records()]
 
     def module_sections(self, name: str) -> list[dict]:
-        return self.send(f"modsections name={quote(name)}").records()
+        return [hexify(r) for r in self.send(f"modsections name={quote(name)}").records()]
 
     def xbe_info(self, name: str | None) -> dict:
         return self.send("xbeinfo running" if name is None else f"xbeinfo name={quote(name)}").merged()

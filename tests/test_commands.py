@@ -90,7 +90,13 @@ def test_threads_with_detail():
     fake = FakeConsole({"threads": multi("4", "7"), "threadinfo": multi("suspend=0 priority=8 start=0x82001000")})
     out = Commands(fake).threads()
     assert fake.sent == ["threads", "threadinfo thread=0x00000004", "threadinfo thread=0x00000007"]
-    assert out[1] == {"thread_id": 7, "suspend": 0, "priority": 8, "start": 0x82001000}
+    assert out[1] == {"thread_id": "0x00000007", "suspend": 0, "priority": 8, "start": "0x82001000"}
+
+
+def test_thread_ids_arrive_as_signed_decimal():
+    fake = FakeConsole({"threads": multi("-83886072")})
+    assert Commands(fake).threads(detail=True)[0]["thread_id"] == "0xfb000008"
+    assert fake.sent[1] == "threadinfo thread=0xfb000008"
 
 
 def test_context_parts_validated():

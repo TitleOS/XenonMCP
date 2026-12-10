@@ -2,7 +2,7 @@
 
 An MCP (Model Context Protocol) server that lets LLMs drive an Xbox 360 development kit through `xbdm.dll`, the Xbox Debug Monitor client library from the Xbox 360 XDK.
 
-> Status: first working server. It has 33 tools, all built on XBDM text commands. They are unit-tested
+> Status: first working server. It has 42 tools, all built on XBDM text commands. They are unit-tested
 > offline but not yet tried against a real console.
 
 ## Running it
@@ -28,11 +28,13 @@ claude mcp add xenonmcp -e XENONMCP_CONSOLE=<devkit name or IP> -- uv run --dire
 
 The tools speak XBDM's text protocol over a private connection (`DmOpenConnection` + `DmSendCommand`). This
 is the same way the DLL's own undocumented exports work (see [docs/REVERSING.md](docs/REVERSING.md)). Every
-command string comes from the DLL's own command table. File transfer uses the exported `DmSendFileA` /
-`DmReceiveFileA`, which handle the binary framing.
+command string comes from the DLL's own command table. File transfer and screenshots use the exported
+`DmSendFileA` / `DmReceiveFileA` / `DmScreenShot`, which handle the binary framing and frame-buffer untiling.
+Gamepad input sends its 12-byte packets with `DmSendBinary` after the text command.
 
 | Group | Tools |
 | --- | --- |
+| Screen | `screenshot` (PNG image; uses the exported `DmScreenShot`, see REVERSING.md §7) |
 | Console | `console_select`, `console_info`, `console_sync_time`, `console_reboot`, `console_net_addresses` |
 | Execution | `debug_stop`, `debug_go`, `threads_list`, `thread_control`, `thread_is_stopped`, `thread_context` |
 | Breakpoints | `breakpoint_set`, `breakpoint_remove`, `breakpoint_check`, `breakpoint_data` |
@@ -40,10 +42,10 @@ command string comes from the DLL's own command table. File transfer uses the ex
 | Modules | `modules_list`, `module_sections`, `xex_info` |
 | Files | `fs_drives`, `fs_free_space`, `fs_list`, `fs_stat`, `fs_mkdir`, `fs_rename`, `fs_delete`, `fs_download`, `fs_upload` |
 | Network | `net_nic_stats`, `net_sockets` |
+| Gamepad | `pad_bind`, `pad_release`, `pad_press`, `pad_sequence`, `pad_set_state`, `pad_queue_status`, `pad_queue_clear`, `pad_input_owner` |
 | Raw | `xbdm_command` (read-only verbs run directly; anything else needs `confirm`) |
 
-Not built yet: screenshots, gamepad input and debug event notifications. All three need binary or callback
-channels.
+Not built yet: debug event notifications.
 
 ## Goal
 

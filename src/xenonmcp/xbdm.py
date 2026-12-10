@@ -59,6 +59,8 @@ class Xbdm:
             "DmTranslateErrorA": [c_long, c_char_p, c_int],
             "DmSendFileA": [c_char_p, c_char_p],
             "DmReceiveFileA": [c_char_p, c_char_p],
+            "DmScreenShot": [c_char_p],
+            "DmSendBinary": [c_void_p, c_char_p, c_uint32],
         }
         for name, args in sig.items():
             fn = getattr(d, name)
@@ -97,6 +99,11 @@ class Xbdm:
         self.check(self.dll.DmReceiveFileA(local.encode("mbcs"), remote.encode("ascii")), "getfile")
 
 
+    def screenshot(self, local: str) -> None:
+        """Capture the frame buffer to a local file. A name not ending in .bmp gets an untiled 32 bpp DDS."""
+        self.check(self.dll.DmScreenShot(local.encode("mbcs")), "screenshot")
+
+
 class Connection:
     """A private XBDM connection, opened lazily and reopened once if the console dropped it."""
 
@@ -130,6 +137,33 @@ class Connection:
                         continue
                     raise
             raise AssertionError("unreachable")
+
+    def send_binary(self, command: str, payloads: list[bytes]) -> Response:
+        """Send a command that answers 204 (ready for binary), stream the payloads, return the final status.
+
+        Never resent: these commands change state.
+        """
+        with self._lock:
+            self._ensure()
+            buf = ctypes.create_string_buffer(STATUS_BUF)
+            n = c_uint32(len(buf))
+            hr = self.x.dll.DmSendCommand(self._h, command.encode("ascii"), buf, byref(n)) & 0xFFFFFFFF
+            if hr & 0x80000000:
+                if hr == XBDM_CONNECTIONLOST:
+                    self.close()
+                raise XbdmError(hr, self.x.translate(hr), command)
+            if hr != XBDM_READYFORBIN:
+                self.close()
+                raise XbdmError(hr, "console did not ask for binary data", command)
+            try:
+                for p in payloads:
+                    self.x.check(self.x.dll.DmSendBinary(self._h, p, len(p)), command)
+                n = c_uint32(len(buf))
+                hr = self.x.check(self.x.dll.DmReceiveStatusResponse(self._h, buf, byref(n)), command)
+            except XbdmError:
+                self.close()  # stream state is unknown after a failed transfer
+                raise
+            return Response(hr, strip_status_prefix(buf.value.decode("ascii", "replace")))
 
     def _send_once(self, command: str) -> Response:
         buf = ctypes.create_string_buffer(STATUS_BUF)

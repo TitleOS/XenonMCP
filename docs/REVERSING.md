@@ -121,3 +121,43 @@ export, and C for stack traces and dump files. Skip D. This analysis found no ca
 - What ordinals 1 and 2 are used for in practice. A local round-trip test will confirm the format.
 - Which COM methods own the `xexfield` vtable slots.
 - Whether the repo's `xbdm.dll` can be activated registration-free. The registered server is the SDK copy.
+
+## 7. Screenshots (`DmScreenShot`, `0x449990`)
+
+Observed flow:
+
+1. Send `screenshot`. The reply is binary (`0x02DA0003`).
+2. Read one text line with `pitch`, `width`, `height`, `format`, `offsetx`, `offsety`, `framebuffersize`,
+   the display width and height, and `colorspace`.
+3. Read `framebuffersize` bytes of raw frame buffer.
+
+The DLL then does the hard part on the PC. It accepts GPU formats `0x18280086`/`0x28280086` (linear 8-bit),
+`0x18280186`/`0x28280186` (tiled 8-bit) and `0x182801b6`/`0x282801b6` (tiled 10-bit). It untiles tiled buffers
+(`0x471888`), applies the colour-space conversion (`0x4474bc`), and resizes to the display size unless the file
+name starts with `?` (`0x47a268`).
+
+The output format depends on the file extension:
+- `.bmp` → BMP. This **fails for the 10-bit formats**.
+- Anything else → an uncompressed 32 bpp DDS (`0x453678`). That is X8R8G8B8 for 8-bit buffers and A2B10G10R10
+  for 10-bit ones.
+
+The `screenshot` tool therefore asks `DmScreenShot` for a temporary `.dds` file and converts it to PNG in pure
+Python (`imaging.py`). That avoids reimplementing Xenos untiling.
+
+## 8. Gamepad automation (`DmAutomation*`, `0x450d98`–`0x451370`)
+
+Observed command shapes (the user is a slot index from 0 to 3):
+
+| Export | Command | Payload / reply |
+| --- | --- | --- |
+| `BindController` | `autoinput user=%d bind queuelen=%d` | — |
+| `UnbindController`, `ConnectController`, `DisconnectController`, `ClearGamepadQueue` | `autoinput user=%d unbind` / `connect` / `disconnect` / `clearqueue` | — |
+| `GetInputProcess` | `autoinput user=%d process` | reply contains `system` or `title` |
+| `SetGamepadState` | `autoinput user=%d setpacket` | console answers 204, then 12 bytes `DM_XINPUT_GAMEPAD`, then a final status |
+| `QueueGamepadState` | `autoinput user=%d queuepackets count=%d[ timearray][ countarray]` | 204, then count×12 gamepad bytes, then count×4 times in ms and/or count×4 counts; the status line carries `queued=` |
+| `QueryGamepadQueue` | `autoinput user=%d queryqueue` | `nQueue`, `nPacket`, `t_remain_ms`, `t_remain_count` |
+
+`DM_XINPUT_GAMEPAD` is sent in PC byte order:
+`WORD buttons; BYTE leftTrigger, rightTrigger; SHORT thumbLX, thumbLY, thumbRX, thumbRY`. Button bits come from
+xbdm.h: dpad 1/2/4/8, start 0x10, back 0x20, LS 0x40, RS 0x80, LB 0x100, RB 0x200, guide 0x400, bind 0x800,
+A 0x1000, B 0x2000, X 0x4000, Y 0x8000.

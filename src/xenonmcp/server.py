@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import functools
 import os
+import tempfile
 import threading
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Image, MCPServer
+from pydantic import BaseModel, Field
 from mcp.server.mcpserver.exceptions import ToolError
 
 from .commands import Commands
+from .gamepad import Gamepad, PadState
+from .imaging import dds_to_png
 from .xbdm import Connection, Xbdm, XbdmError
 
 mcp = MCPServer(
@@ -44,6 +48,12 @@ def _session() -> tuple[Xbdm, Commands]:
 
 def _cmds() -> Commands:
     return _session()[1]
+
+
+def _pad() -> Gamepad:
+    _session()
+    assert _conn is not None
+    return Gamepad(_conn.send, _conn.send_binary)
 
 
 def tool(fn):
@@ -115,6 +125,25 @@ def console_reboot(
 def console_net_addresses() -> dict:
     """Debug and title IP addresses of the console (getnetaddrs, altaddr)."""
     return _cmds().net_addresses()
+
+
+@tool
+def screenshot(max_width: int = 1280, save_path: str | None = None) -> list:
+    """Capture what the console is displaying and return it as a PNG image.
+
+    max_width shrinks large frames (0 keeps full size). save_path also writes the PNG to this PC.
+    """
+    x, _ = _session()
+    with tempfile.TemporaryDirectory(prefix="xenonmcp-") as tmp:
+        dds = Path(tmp) / "frame.dds"
+        x.screenshot(str(dds))
+        width, height, png = dds_to_png(dds.read_bytes(), max_width)
+    info = {"width": width, "height": height}
+    if save_path:
+        out = Path(save_path).resolve()
+        out.write_bytes(png)
+        info["saved_to"] = str(out)
+    return [Image(data=png, format="png"), info]
 
 
 # ---- execution ----------------------------------------------------------------------------
@@ -312,6 +341,90 @@ def net_nic_stats(device_flags: int = 0) -> dict:
 def net_sockets() -> list[dict]:
     """Open sockets on the console (getsockinfo)."""
     return _cmds().socket_info()
+
+
+# ---- gamepad input ------------------------------------------------------------------------
+
+BUTTON_HELP = "Buttons: a b x y lb rb ls rs start back guide up down left right."
+
+
+class PadStep(BaseModel):
+    buttons: list[str] = Field(default_factory=list, description=BUTTON_HELP)
+    left_trigger: float = Field(0.0, ge=0.0, le=1.0)
+    right_trigger: float = Field(0.0, ge=0.0, le=1.0)
+    left_x: float = Field(0.0, ge=-1.0, le=1.0)
+    left_y: float = Field(0.0, ge=-1.0, le=1.0, description="+1 is up")
+    right_x: float = Field(0.0, ge=-1.0, le=1.0)
+    right_y: float = Field(0.0, ge=-1.0, le=1.0)
+    duration_ms: int = Field(100, ge=1, le=60000)
+
+    def state(self) -> PadState:
+        return PadState(self.buttons, self.left_trigger, self.right_trigger, self.left_x, self.left_y,
+                        self.right_x, self.right_y)
+
+
+@tool
+def pad_bind(user: int = 0, queue_length: int = 64, connect_virtual: bool = True, confirm: bool = False) -> dict:
+    """Take over controller slot `user` (0-3) so the other pad_* tools drive it.
+
+    Physical input on that slot is ignored until pad_release. connect_virtual also plugs in a
+    virtual controller, which is needed when no real one is connected to that slot.
+    """
+    _require(confirm, "Taking over a controller")
+    p = _pad()
+    out = {"bind": p.bind(user, queue_length)}
+    if connect_virtual:
+        out["connect"] = p.simple(user, "connect")
+    return out
+
+
+@tool
+def pad_release(user: int = 0, disconnect_virtual: bool = True) -> dict:
+    """Give controller slot `user` back to physical input (and unplug the virtual controller)."""
+    p = _pad()
+    out = {}
+    if disconnect_virtual:
+        out["disconnect"] = p.simple(user, "disconnect")
+    out["unbind"] = p.simple(user, "unbind")
+    return out
+
+
+@tool
+def pad_press(buttons: list[str], user: int = 0, hold_ms: int = 100, release_ms: int = 50) -> dict:
+    """Press and release buttons on a bound controller.
+    Buttons: a b x y lb rb ls rs start back guide up down left right."""
+    return _pad().press(user, buttons, hold_ms, release_ms)
+
+
+@tool
+def pad_sequence(steps: list[PadStep], user: int = 0) -> dict:
+    """Play a timed sequence of controller states (buttons, triggers 0..1, sticks -1..1), up to 256 steps.
+    End with an empty step if the pad should return to neutral."""
+    return _pad().queue(user, [(s.state(), s.duration_ms) for s in steps])
+
+
+@tool
+def pad_set_state(state: PadStep, user: int = 0) -> dict:
+    """Hold a controller state until changed (duration_ms is ignored). Send an empty state to let go."""
+    return {"result": _pad().set_state(user, state.state())}
+
+
+@tool
+def pad_queue_status(user: int = 0) -> dict:
+    """How many queued input steps remain and how long they will take."""
+    return _pad().query(user)
+
+
+@tool
+def pad_queue_clear(user: int = 0) -> dict:
+    """Drop all queued input steps."""
+    return {"result": _pad().simple(user, "clearqueue")}
+
+
+@tool
+def pad_input_owner(user: int = 0) -> dict:
+    """Whether controller input currently goes to the system UI (guide, dashboard) or the title."""
+    return {"owner": _pad().input_process(user)}
 
 
 # ---- raw ----------------------------------------------------------------------------------

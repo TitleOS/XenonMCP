@@ -2,7 +2,48 @@
 
 An MCP (Model Context Protocol) server that lets LLMs drive an Xbox 360 development kit through `xbdm.dll`, the Xbox Debug Monitor client library from the Xbox 360 XDK.
 
-> Status: early planning. No server code yet.
+> Status: first working server. It has 33 tools, all built on XBDM text commands. They are unit-tested
+> offline but not yet tried against a real console.
+
+## Running it
+
+```powershell
+uv sync
+uv run pytest
+uv run xenonmcp          # stdio MCP server
+```
+
+Register it with Claude Code:
+
+```powershell
+claude mcp add xenonmcp -e XENONMCP_CONSOLE=<devkit name or IP> -- uv run --directory C:\Users\titleos\source\repos\XenonMCP xenonmcp
+```
+
+- `XENONMCP_CONSOLE` picks the devkit at startup. Without it, the model calls `console_select` first.
+- `XENONMCP_XBDM_DLL` overrides the DLL path. By default it uses the copy in this repo.
+- Every tool that changes console state needs `confirm=true`: memory writes, breakpoints, stop/go, reboot,
+  file changes and non-read-only raw commands.
+
+## Design
+
+The tools speak XBDM's text protocol over a private connection (`DmOpenConnection` + `DmSendCommand`). This
+is the same way the DLL's own undocumented exports work (see [docs/REVERSING.md](docs/REVERSING.md)). Every
+command string comes from the DLL's own command table. File transfer uses the exported `DmSendFileA` /
+`DmReceiveFileA`, which handle the binary framing.
+
+| Group | Tools |
+| --- | --- |
+| Console | `console_select`, `console_info`, `console_sync_time`, `console_reboot`, `console_net_addresses` |
+| Execution | `debug_stop`, `debug_go`, `threads_list`, `thread_control`, `thread_is_stopped`, `thread_context` |
+| Breakpoints | `breakpoint_set`, `breakpoint_remove`, `breakpoint_check`, `breakpoint_data` |
+| Memory | `memory_read`, `memory_write`, `memory_regions` |
+| Modules | `modules_list`, `module_sections`, `xex_info` |
+| Files | `fs_drives`, `fs_free_space`, `fs_list`, `fs_stat`, `fs_mkdir`, `fs_rename`, `fs_delete`, `fs_download`, `fs_upload` |
+| Network | `net_nic_stats`, `net_sockets` |
+| Raw | `xbdm_command` (read-only verbs run directly; anything else needs `confirm`) |
+
+Not built yet: screenshots, gamepad input and debug event notifications. All three need binary or callback
+channels.
 
 ## Goal
 

@@ -1,0 +1,929 @@
+LIB ('XDevkit', 'Xbox Development Kit API 2.0')
+
+== record XBOX_PROCESS_INFO {00000000-0000-0000-0000-000000000000} :: 
+    ProcessId = 0
+    ProgramName = 8
+
+== enum XboxAccessFlags {00000000-0000-0000-0000-000000000000} :: 
+    Read = 1
+    Write = 2
+    Control = 4
+    Configure = 8
+    Manage = 16
+
+== record XBOX_USER {00000000-0000-0000-0000-000000000000} :: 
+    UserName = 0
+    Access = 8
+
+== enum XboxModuleInfoFlags {00000000-0000-0000-0000-000000000000} :: 
+    Main = 1
+    Tls = 2
+    Dll = 4
+
+== record XBOX_MODULE_INFO {00000000-0000-0000-0000-000000000000} :: 
+    Name = 0
+    FullName = 8
+    BaseAddress = 16
+    Size = 20
+    TimeStamp = 24
+    CheckSum = 28
+    Flags = 32
+
+== enum XboxSectionInfoFlags {00000000-0000-0000-0000-000000000000} :: 
+    Loaded = 1
+    Readable = 2
+    Writeable = 4
+    Executable = 8
+    Uninitialized = 16
+
+== record XBOX_SECTION_INFO {00000000-0000-0000-0000-000000000000} :: 
+    Name = 0
+    BaseAddress = 8
+    Size = 12
+    Index = 16
+    Flags = 20
+
+== record XBOX_THREAD_INFO {00000000-0000-0000-0000-000000000000} :: 
+    ThreadId = 0
+    SuspendCount = 4
+    Priority = 8
+    TlsBase = 12
+    StartAddress = 16
+    StackBase = 20
+    StackLimit = 24
+    StackSlackSpace = 28
+    CreateTime = 32
+    Name = 56
+
+== enum XboxFunctionType {00000000-0000-0000-0000-000000000000} :: 
+    NoPData = -1
+    SaveMillicode = 0
+    NoHandler = 1
+    RestoreMillicode = 2
+    Handler = 3
+
+== record XBOX_FUNCTION_INFO {00000000-0000-0000-0000-000000000000} :: 
+    FunctionType = 0
+    BeginAddress = 4
+    PrologEndAddress = 8
+    FunctionEndAddress = 12
+
+== enum XboxDebugEventType {00000000-0000-0000-0000-000000000000} :: 
+    NoEvent = 0
+    ExecutionBreak = 1
+    DebugString = 2
+    ExecStateChange = 3
+    SingleStep = 4
+    ModuleLoad = 5
+    ModuleUnload = 6
+    ThreadCreate = 7
+    ThreadDestroy = 8
+    Exception = 9
+    AssertionFailed = 10
+    AssertionFailedEx = 11
+    DataBreak = 12
+    RIP = 13
+    SectionLoad = 14
+    SectionUnload = 15
+    StackTrace = 16
+    FiberCreate = 17
+    FiberDestroy = 18
+    BugCheck = 19
+    PgoModuleStartup = 20
+
+== enum XboxExecutionState {00000000-0000-0000-0000-000000000000} :: 
+    Stopped = 0
+    Running = 1
+    Rebooting = 2
+    Pending = 3
+    RebootingTitle = 4
+    PendingTitle = 5
+
+== enum XboxStopOnFlags {00000000-0000-0000-0000-000000000000} :: 
+    OnThreadCreate = 1
+    OnFirstChanceException = 2
+    OnDebugString = 4
+    OnStackTrace = 8
+    OnModuleLoad = 16
+    OnTitleLaunch = 32
+    OnPgoModuleStartup = 64
+
+== enum XboxRebootFlags {00000000-0000-0000-0000-000000000000} :: 
+    Title = 0
+    Wait = 1
+    Cold = 2
+    Warm = 4
+    Stop = 8
+
+== enum XboxExceptionFlags {00000000-0000-0000-0000-000000000000} :: 
+    Noncontinuable = 1
+    FirstChance = 2
+
+== record XBOX_EVENT_INFO {00000000-0000-0000-0000-000000000000} :: 
+    Event = 0
+    IsThreadStopped = 4
+    Thread = 8
+    Module = 16
+    Section = 24
+    ExecState = 32
+    Message = 40
+    Code = 48
+    Address = 52
+    Flags = 56
+    ParameterCount = 60
+    Parameters = 64
+
+== dispatch IXboxThread {8F1E63F5-85BA-4B2D-AD9C-1FA6B750D57F} :: Information about a thread
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] ULONG get_ThreadId()
+    [8] XBOX_THREAD_INFO get_ThreadInfo()
+    [9] XBOX_EVENT_INFO get_StopEventInfo()
+    [10] IXboxStackFrame* get_TopOfStack()
+    [11] void Halt()
+    [12] void Continue(in VARIANT_BOOL Exception)
+    [13] void Suspend()
+    [14] void Resume()
+    [15] ULONG get_CurrentProcessor()
+    [16] ULONG get_LastError()
+    implements IDispatch
+
+== dispatch IXboxStackFrame {EABF8976-1A2F-4AAA-BBBB-3ECAB03B2EE9} :: a stack frame on a thread
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] VARIANT_BOOL get_TopOfStack()
+    [8] VARIANT_BOOL get_Dirty()
+    [9] IXboxStackFrame* get_NextStackFrame()
+    [10] VARIANT_BOOL GetRegister32(in XboxRegisters32 Register, out long* Value)
+    [11] void SetRegister32(in XboxRegisters32 Register, in long Value)
+    [12] VARIANT_BOOL GetRegister64(in XboxRegisters64 Register, out LONGLONG* Value)
+    [13] void SetRegister64(in XboxRegisters64 Register, in LONGLONG Value)
+    [14] VARIANT_BOOL GetRegisterDouble(in XboxRegistersDouble Register, out double* Value)
+    [15] void SetRegisterDouble(in XboxRegistersDouble Register, in double Value)
+    [16] VARIANT_BOOL GetRegisterVector_cpp(in XboxRegistersVector Register, out float* Value)
+    [17] void SetRegisterVector_cpp(in XboxRegistersVector Register, in float* Value)
+    [18] VARIANT_BOOL GetRegisterVector(in XboxRegistersVector Register, SAFEARRAY(float) Value)
+    [19] void SetRegisterVector(in XboxRegistersVector Register, SAFEARRAY(float) Value)
+    [20] void FlushRegisterChanges()
+    [21] XBOX_FUNCTION_INFO get_FunctionInfo()
+    [22] ULONG get_StackPointer()
+    [23] ULONG get_ReturnAddress()
+    implements IDispatch
+
+== enum XboxRegisters32 {00000000-0000-0000-0000-000000000000} :: 
+    msr = 0
+    iar = 1
+    lr = 2
+    cr = 3
+    xer = 4
+
+== enum XboxRegisters64 {00000000-0000-0000-0000-000000000000} :: 
+    ctr = 0
+    r0 = 1
+    r1 = 2
+    r2 = 3
+    r3 = 4
+    r4 = 5
+    r5 = 6
+    r6 = 7
+    r7 = 8
+    r8 = 9
+    r9 = 10
+    r10 = 11
+    r11 = 12
+    r12 = 13
+    r13 = 14
+    r14 = 15
+    r15 = 16
+    r16 = 17
+    r17 = 18
+    r18 = 19
+    r19 = 20
+    r20 = 21
+    r21 = 22
+    r22 = 23
+    r23 = 24
+    r24 = 25
+    r25 = 26
+    r26 = 27
+    r27 = 28
+    r28 = 29
+    r29 = 30
+    r30 = 31
+    r31 = 32
+
+== enum XboxRegistersDouble {00000000-0000-0000-0000-000000000000} :: 
+    fp0 = 0
+    fp1 = 1
+    fp2 = 2
+    fp3 = 3
+    fp4 = 4
+    fp5 = 5
+    fp6 = 6
+    fp7 = 7
+    fp8 = 8
+    fp9 = 9
+    fp10 = 10
+    fp11 = 11
+    fp12 = 12
+    fp13 = 13
+    fp14 = 14
+    fp15 = 15
+    fp16 = 16
+    fp17 = 17
+    fp18 = 18
+    fp19 = 19
+    fp20 = 20
+    fp21 = 21
+    fp22 = 22
+    fp23 = 23
+    fp24 = 24
+    fp25 = 25
+    fp26 = 26
+    fp27 = 27
+    fp28 = 28
+    fp29 = 29
+    fp30 = 30
+    fp31 = 31
+    fpscr = 32
+
+== enum XboxRegistersVector {00000000-0000-0000-0000-000000000000} :: 
+    v0 = 0
+    v1 = 1
+    v2 = 2
+    v3 = 3
+    v4 = 4
+    v5 = 5
+    v6 = 6
+    v7 = 7
+    v8 = 8
+    v9 = 9
+    v10 = 10
+    v11 = 11
+    v12 = 12
+    v13 = 13
+    v14 = 14
+    v15 = 15
+    v16 = 16
+    v17 = 17
+    v18 = 18
+    v19 = 19
+    v20 = 20
+    v21 = 21
+    v22 = 22
+    v23 = 23
+    v24 = 24
+    v25 = 25
+    v26 = 26
+    v27 = 27
+    v28 = 28
+    v29 = 29
+    v30 = 30
+    v31 = 31
+    v32 = 32
+    v33 = 33
+    v34 = 34
+    v35 = 35
+    v36 = 36
+    v37 = 37
+    v38 = 38
+    v39 = 39
+    v40 = 40
+    v41 = 41
+    v42 = 42
+    v43 = 43
+    v44 = 44
+    v45 = 45
+    v46 = 46
+    v47 = 47
+    v48 = 48
+    v49 = 49
+    v50 = 50
+    v51 = 51
+    v52 = 52
+    v53 = 53
+    v54 = 54
+    v55 = 55
+    v56 = 56
+    v57 = 57
+    v58 = 58
+    v59 = 59
+    v60 = 60
+    v61 = 61
+    v62 = 62
+    v63 = 63
+    v64 = 64
+    v65 = 65
+    v66 = 66
+    v67 = 67
+    v68 = 68
+    v69 = 69
+    v70 = 70
+    v71 = 71
+    v72 = 72
+    v73 = 73
+    v74 = 74
+    v75 = 75
+    v76 = 76
+    v77 = 77
+    v78 = 78
+    v79 = 79
+    v80 = 80
+    v81 = 81
+    v82 = 82
+    v83 = 83
+    v84 = 84
+    v85 = 85
+    v86 = 86
+    v87 = 87
+    v88 = 88
+    v89 = 89
+    v90 = 90
+    v91 = 91
+    v92 = 92
+    v93 = 93
+    v94 = 94
+    v95 = 95
+    v96 = 96
+    v97 = 97
+    v98 = 98
+    v99 = 99
+    v100 = 100
+    v101 = 101
+    v102 = 102
+    v103 = 103
+    v104 = 104
+    v105 = 105
+    v106 = 106
+    v107 = 107
+    v108 = 108
+    v109 = 109
+    v110 = 110
+    v111 = 111
+    v112 = 112
+    v113 = 113
+    v114 = 114
+    v115 = 115
+    v116 = 116
+    v117 = 117
+    v118 = 118
+    v119 = 119
+    v120 = 120
+    v121 = 121
+    v122 = 122
+    v123 = 123
+    v124 = 124
+    v125 = 125
+    v126 = 126
+    v127 = 127
+    vscr = 128
+
+== dispatch IXboxModule {0EEE2AA0-60F0-4C18-B4ED-E3933E659847} :: Information about a module
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] XBOX_MODULE_INFO get_ModuleInfo()
+    [8] IXboxSections* get_Sections()
+    [9] void GetFunctionInfo(in ULONG Address, out XBOX_FUNCTION_INFO* FunctionInfo)
+    [10] ULONG get_OriginalSize()
+    [11] IXboxExecutable* get_Executable()
+    [12] ULONG GetEntryPointAddress()
+    implements IDispatch
+
+== dispatch IXboxSections {9762DF66-9516-4531-A507-A11034056F5E} :: Sections in a module
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] IXboxSection* get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxSection {D6DF8112-0326-4D29-A6B8-CFB0D89C358A} :: Information about a section
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] XBOX_SECTION_INFO get_SectionInfo()
+    implements IDispatch
+
+== dispatch IXboxExecutable {4B103593-DB52-4E18-913D-B3B17824BD76} :: Information about an Xbox executable
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR GetPEModuleName()
+    implements IDispatch
+
+== enum XboxBreakpointType {00000000-0000-0000-0000-000000000000} :: 
+    NoBreakpoint = 0
+    OnWrite = 1
+    OnRead = 2
+    OnExecuteHW = 3
+    OnExecute = 4
+
+== enum XboxSelectConsoleFlags {00000000-0000-0000-0000-000000000000} :: 
+    NoPromptIfDefaultExists = 0
+    NoPromptIfOnlyOne = 1
+    FilterByAccess = 2
+
+== enum XboxDebugConnectFlags {00000000-0000-0000-0000-000000000000} :: 
+    Force = 1
+    MonitorOnly = 2
+
+== enum XboxDumpFlags {00000000-0000-0000-0000-000000000000} :: 
+    Normal = 0
+    WithDataSegs = 1
+    WithFullMemory = 2
+    WithHandleData = 4
+    FilterMemory = 8
+    ScanMemory = 16
+    WithUnloadedModules = 32
+    WithIndirectlyReferencedMemory = 64
+    FilterModulePaths = 128
+    WithProcessThreadData = 256
+    WithPrivateReadWriteMemory = 512
+
+== enum XboxDumpMode {00000000-0000-0000-0000-000000000000} :: 
+    Smart = 0
+    Enabled = 1
+    Disabled = 2
+
+== enum XboxEventDeferFlags {00000000-0000-0000-0000-000000000000} :: 
+    CanDeferExecutionBreak = 1
+    CanDeferDebugString = 2
+    CanDeferSingleStep = 4
+    CanDeferAssertionFailed = 8
+    CanDeferAssertionFailedEx = 16
+    CanDeferDataBreak = 32
+    CanDeferRIP = 64
+
+== enum XboxDumpReportFlags {00000000-0000-0000-0000-000000000000} :: 
+    PromptToReport = 0
+    AlwaysReport = 1
+    NeverReport = 2
+    ReportGroup = 15
+    LocalDestination = 0
+    RemoteDestination = 16
+    DestinationGroup = 15
+    FormatFullHeap = 0
+    FormatPartialHeap = 256
+    FormatNoHeap = 512
+    FormatRetail = 1024
+    FormatGroup = 3840
+
+== record XBOX_DUMP_SETTINGS {00000000-0000-0000-0000-000000000000} :: 
+    Flags = 0
+    NetworkPath = 8
+
+== dispatch IXboxManager {C4C077E9-BF83-4657-AD8B-1E5ABB9BB9A8} :: Add, remove, enumerate, open Xbox consoles and dump files
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_DefaultConsole()
+    [8] void put_DefaultConsole(in BSTR p0)
+    [9] IXboxConsoles* get_Consoles()
+    [10] void AddConsole(in BSTR Xbox)
+    [11] void RemoveConsole(in BSTR Xbox)
+    [12] IXboxConsole* OpenConsole(in BSTR XboxName)
+    [13] IXboxDebugTarget* OpenDumpFile(in BSTR Filename, in BSTR ImageSearchPath)
+    [14] void SelectConsole(in long ParentWindow, out BSTR* SelectedXbox, in XboxAccessFlags DesiredAccess, in XboxSelectConsoleFlags Flags)
+    [15] void RunAddConsoleWizard(in long ParentWindow, in VARIANT_BOOL Modal)
+    [16] void OpenWindowsExplorer(in BSTR XboxName, in BSTR Path)
+    [17] BSTR TranslateError(in HRESULT hr)
+    [18] BSTR get_SystemSymbolServerPath()
+    [19] void SelectConsoleEx(in LONGLONG ParentWindow, out BSTR* SelectedXbox, in XboxAccessFlags DesiredAccess, in XboxSelectConsoleFlags Flags)
+    [20] void RunAddConsoleWizardEx(in LONGLONG ParentWindow, in VARIANT_BOOL Modal)
+    implements IDispatch
+
+== dispatch IXboxConsoles {110980E4-F8D4-45F1-8A86-90D86FD4A879} :: Console in Xenon Neighborhood
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxConsole {75DD80A9-5A33-42D4-8A39-AB07C9B17CC3} :: Xbox Console
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_Name()
+    [8] void put_Name(in BSTR p0)
+    [9] ULONG get_IPAddress()
+    [10] ULONG get_IPAddressTitle()
+    [11] VARIANT get_SystemTime()
+    [12] void put_SystemTime(in VARIANT p0)
+    [13] VARIANT_BOOL get_Shared()
+    [14] void put_Shared(in VARIANT_BOOL p0)
+    [15] ULONG get_ConnectTimeout()
+    [16] void put_ConnectTimeout(in ULONG p0)
+    [17] ULONG get_ConversationTimeout()
+    [18] void put_ConversationTimeout(in ULONG p0)
+    [19] void FindConsole(in ULONG Retries, in ULONG RetryDelay)
+    [20] IXboxManager* get_XboxManager()
+    [21] IXboxDebugTarget* get_DebugTarget()
+    [22] void Reboot(in BSTR Name, in BSTR MediaDirectory, in BSTR CmdLine, in XboxRebootFlags Flags)
+    [23] void SetDefaultTitle(in BSTR TitleName, in BSTR MediaDirectory, in ULONG Flags)
+    [24] XBOX_PROCESS_INFO get_RunningProcessInfo()
+    [25] ULONG OpenConnection(in BSTR Handler)
+    [26] void CloseConnection(in ULONG Connection)
+    [27] void SendTextCommand(in ULONG Connection, in BSTR Command, out BSTR* Response)
+    [28] void ReceiveSocketLine(in ULONG Connection, out BSTR* Line)
+    [29] HRESULT ReceiveStatusResponse(in ULONG Connection, out BSTR* Line)
+    [30] void SendBinary(in ULONG Connection, in SAFEARRAY(BYTE) Data, in ULONG Count)
+    [31] void ReceiveBinary(in ULONG Connection, in out SAFEARRAY(BYTE) Data, in ULONG Count, out ULONG* BytesReceived)
+    [32] void SendBinary_cpp(in ULONG Connection, in BYTE* Data, in ULONG Count)
+    [33] void ReceiveBinary_cpp(in ULONG Connection, in BYTE* Data, in ULONG Count, out ULONG* BytesReceived)
+    [34] BSTR get_Drives()
+    [35] void GetDiskFreeSpace(in USHORT Drive, out ULONGLONG* FreeBytesAvailableToCaller, out ULONGLONG* TotalNumberOfBytes, out ULONGLONG* TotalNumberOfFreeBytes)
+    [36] void MakeDirectory(in BSTR Directory)
+    [37] void RemoveDirectory(in BSTR Directory)
+    [38] IXboxFiles* DirectoryFiles(in BSTR Directory)
+    [39] void SendFile(in BSTR LocalName, in BSTR RemoteName)
+    [40] void ReceiveFile(in BSTR LocalName, in BSTR RemoteName)
+    [41] void ReadFileBytes(in BSTR Filename, in ULONG FileOffset, in ULONG Count, in out SAFEARRAY(BYTE) Data, out ULONG* BytesRead)
+    [42] void WriteFileBytes(in BSTR Filename, in ULONG FileOffset, in ULONG Count, in SAFEARRAY(BYTE) Data, out ULONG* BytesWritten)
+    [43] void ReadFileBytes_cpp(in BSTR Filename, in ULONG FileOffset, in ULONG Count, out BYTE* Data, out ULONG* BytesRead)
+    [44] void WriteFileBytes_cpp(in BSTR Filename, in ULONG FileOffset, in ULONG Count, in BYTE* Data, out ULONG* BytesWritten)
+    [45] void SetFileSize(in BSTR Filename, in ULONG FileOffset, in XboxCreateDisposition CreateDisposition)
+    [46] IXboxFile* GetFileObject(in BSTR Filename)
+    [47] void RenameFile(in BSTR OldName, in BSTR NewName)
+    [48] void DeleteFile(in BSTR Filename)
+    [49] void ScreenShot(BSTR Filename)
+    [50] XboxDumpMode get_DumpMode()
+    [51] void put_DumpMode(in XboxDumpMode p0)
+    [52] void GetDumpSettings(out XBOX_DUMP_SETTINGS* DumpMode)
+    [53] void SetDumpSettings(in XBOX_DUMP_SETTINGS* DumpMode)
+    [54] XboxEventDeferFlags get_EventDeferFlags()
+    [55] void put_EventDeferFlags(in XboxEventDeferFlags p0)
+    [56] XboxConsoleType get_ConsoleType()
+    [57] void StartFileEventCapture()
+    [58] void StopFileEventCapture()
+    [59] IXboxAutomation* get_XboxAutomation()
+    [60] ULONG LoadDebuggerExtension(in BSTR ExtensionName)
+    [61] void UnloadDebuggerExtension(in ULONG ModuleHandle)
+    [62] XboxConsoleFeatures get_ConsoleFeatures()
+    implements IDispatch
+
+== dispatch IXboxDebugTarget {43CCAFD7-4636-43AA-B468-B7F6EDCA6651} :: Information about a debug target
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_Name()
+    [8] VARIANT_BOOL get_IsDump()
+    [9] IXboxManager* get_XboxManager()
+    [10] IXboxConsole* get_Console()
+    [11] void ConnectAsDebugger(in BSTR DebuggerName, in XboxDebugConnectFlags Flags)
+    [12] void DisconnectAsDebugger()
+    [13] VARIANT_BOOL IsDebuggerConnected(out BSTR* DebuggerName, out BSTR* UserName)
+    [14] IXboxModules* get_Modules()
+    [15] IXboxThreads* get_Threads()
+    [16] void GetMemory(in ULONG Address, in ULONG BytesToRead, in out SAFEARRAY(BYTE) Data, out ULONG* BytesRead)
+    [17] void SetMemory(in ULONG Address, in ULONG BytesToWrite, in SAFEARRAY(BYTE) Data, out ULONG* BytesWritten)
+    [18] void GetMemory_cpp(in ULONG Address, in ULONG BytesToRead, out BYTE* Data, out ULONG* BytesRead)
+    [19] void SetMemory_cpp(in ULONG Address, in ULONG BytesToWrite, in BYTE* Data, out ULONG* BytesWritten)
+    [20] void InvalidateMemoryCache(in VARIANT_BOOL ExecutablePages, in ULONG Address, in ULONG Size)
+    [21] VARIANT_BOOL get_MemoryCacheEnabled()
+    [22] void put_MemoryCacheEnabled(in VARIANT_BOOL p0)
+    [23] IXboxMemoryRegions* get_MemoryRegions()
+    [24] XBOX_PROCESS_INFO get_RunningProcessInfo()
+    [25] void StopOn(in XboxStopOnFlags StopOn, in VARIANT_BOOL Stop)
+    [26] void Stop(out VARIANT_BOOL* AlreadyStopped)
+    [27] void Go(out VARIANT_BOOL* NotStopped)
+    [28] void SetBreakpoint(in ULONG Address)
+    [29] void RemoveBreakpoint(in ULONG Address)
+    [30] void RemoveAllBreakpoints()
+    [31] void SetInitialBreakpoint()
+    [32] void SetDataBreakpoint(in ULONG Address, in XboxBreakpointType Type, in ULONG Size)
+    [33] void IsBreakpoint(in ULONG Address, out XboxBreakpointType* Type)
+    [34] void WriteDump(in BSTR Filename, in XboxDumpFlags Type)
+    [35] void CopyEventInfo(out XBOX_EVENT_INFO* EventInfoDest, in XBOX_EVENT_INFO* EventInfoSource)
+    [36] void FreeEventInfo(in out XBOX_EVENT_INFO* EventInfo)
+    [37] void PgoStartDataCollection(ULONG PgoModule)
+    [38] void PgoStopDataCollection(ULONG PgoModule)
+    [39] void PgoSaveSnapshot(BSTR Phase, VARIANT_BOOL Reset, ULONG PgoModule)
+    [40] void PgoSetAllocScale(ULONG PgoModule, ULONG BufferAllocScale)
+    implements IDispatch
+
+== dispatch IXboxModules {E4F0C350-D2DA-426E-ADEC-3D01F60FC842} :: Collection of Modules
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] IXboxModule* get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxThreads {DA7C0784-9A34-4A9E-A040-59EBCEA92C1E} :: Threads in Process
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] IXboxThread* get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxMemoryRegions {7F8E857B-FD59-4B67-8156-FAA3FD06D1E5} :: Collection of memory regions
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] IXboxMemoryRegion* get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxMemoryRegion {4F882A21-7F2A-4BEA-A0A3-A3710A93DEEA} :: Memory Region Info
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] long get_BaseAddress()
+    [8] long get_RegionSize()
+    [9] XboxMemoryRegionFlags get_Flags()
+    implements IDispatch
+
+== enum XboxMemoryRegionFlags {00000000-0000-0000-0000-000000000000} :: 
+    NoAccess = 1
+    ReadOnly = 2
+    ReadWrite = 4
+    WriteCopy = 8
+    Execute = 16
+    ExecuteRead = 32
+    ExecuteReadWrite = 64
+    ExecuteWriteCopy = 128
+    Guard = 256
+    NoCache = 512
+    WriteCombine = 1024
+    UserReadOnly = 4096
+    UserReadWrite = 8192
+
+== dispatch IXboxFiles {DFCF3F84-5394-448D-BCAC-E30AF6C840E1} :: Files in a Directory
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] IXboxFile* get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxFile {B9DBC76D-8A06-4EEB-84BD-1AD42F0AFE28} :: File
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_Name()
+    [8] void put_Name(in BSTR p0)
+    [9] VARIANT get_CreationTime()
+    [10] void put_CreationTime(in VARIANT p0)
+    [11] VARIANT get_ChangeTime()
+    [12] void put_ChangeTime(in VARIANT p0)
+    [13] ULONGLONG get_Size()
+    [14] void put_Size(in ULONGLONG p0)
+    [15] VARIANT_BOOL get_IsReadOnly()
+    [16] void put_IsReadOnly(in VARIANT_BOOL p0)
+    [17] VARIANT_BOOL get_IsDirectory()
+    implements IDispatch
+
+== enum XboxCreateDisposition {00000000-0000-0000-0000-000000000000} :: 
+    CreateNew = 1
+    CreateAlways = 2
+    OpenExisting = 3
+    OpenAlways = 4
+
+== enum XboxConsoleType {00000000-0000-0000-0000-000000000000} :: 
+    DevelopmentKit = 0
+    TestKit = 1
+    ReviewerKit = 2
+
+== dispatch IXboxAutomation {D81F3E2E-8304-4024-8997-BB1C893516B0} :: Interface to control automation on a console
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] void GetInputProcess(in ULONG UserIndex, out VARIANT_BOOL* SystemProcess)
+    [8] void BindController(in ULONG UserIndex, in ULONG QueueLength)
+    [9] void UnbindController(in ULONG UserIndex)
+    [10] void ConnectController(in ULONG UserIndex)
+    [11] void DisconnectController(in ULONG UserIndex)
+    [12] void SetGamepadState(in ULONG UserIndex, in XBOX_AUTOMATION_GAMEPAD* Gamepad)
+    [13] void QueueGamepadState_cpp(in ULONG UserIndex, in XBOX_AUTOMATION_GAMEPAD* GamepadArray, in ULONG* TimedDurationArray, in ULONG* CountDurationArray, in ULONG ItemCount, out ULONG* ItemsAddedToQueue)
+    [14] VARIANT_BOOL QueueGamepadState(in ULONG UserIndex, in XBOX_AUTOMATION_GAMEPAD* Gamepad, in ULONG TimedDuration, in ULONG CountDuration)
+    [15] void ClearGamepadQueue(in ULONG UserIndex)
+    [16] void QueryGamepadQueue(in ULONG UserIndex, out ULONG* QueueLength, out ULONG* ItemsInQueue, out ULONG* TimedDurationRemaining, out ULONG* CountDurationRemaining)
+    [17] void GetUserDefaultProfile(out LONGLONG* Xuid)
+    [18] void SetUserDefaultProfile(in LONGLONG Xuid)
+    implements IDispatch
+
+== record XBOX_AUTOMATION_GAMEPAD {00000000-0000-0000-0000-000000000000} :: 
+    Buttons = 0
+    LeftTrigger = 4
+    RightTrigger = 8
+    LeftThumbX = 12
+    LeftThumbY = 16
+    RightThumbX = 20
+    RightThumbY = 24
+
+== enum XboxAutomationButtonFlags {00000000-0000-0000-0000-000000000000} :: 
+    DPadUp = 1
+    DPadDown = 2
+    DPadLeft = 4
+    DPadRight = 8
+    StartButton = 16
+    BackButton = 32
+    LeftThumbButton = 64
+    RightThumbButton = 128
+    LeftShoulderButton = 256
+    RightShoulderButton = 512
+    A_Button = 4096
+    B_Button = 8192
+    X_Button = 16384
+    Y_Button = 32768
+    Xbox360_Button = 1024
+    Bind_Button = 2048
+
+== enum XboxConsoleFeatures {00000000-0000-0000-0000-000000000000} :: 
+    Debugging = 1
+    SecondaryNIC = 2
+    GB_RAM = 4
+
+== dispatch IXboxUser {6BB90673-5C3C-4B63-8D3C-479A5EDE82C3} :: Information about User's Access
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_Name()
+    [8] void put_Name(in BSTR p0)
+    [9] VARIANT_BOOL get_HasReadAccess()
+    [10] void put_HasReadAccess(in VARIANT_BOOL p0)
+    [11] VARIANT_BOOL get_HasWriteAccess()
+    [12] void put_HasWriteAccess(in VARIANT_BOOL p0)
+    [13] VARIANT_BOOL get_HasControlAccess()
+    [14] void put_HasControlAccess(in VARIANT_BOOL p0)
+    [15] VARIANT_BOOL get_HasConfigureAccess()
+    [16] void put_HasConfigureAccess(in VARIANT_BOOL p0)
+    [17] VARIANT_BOOL get_HasManageAccess()
+    [18] void put_HasManageAccess(in VARIANT_BOOL p0)
+    implements IDispatch
+
+== dispatch IXboxUsers {D5EE3179-7955-41B4-A507-BD78EFC462C9} :: Users with Access
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] IXboxUser* get_Item(in long Index)
+    [8] long get_Count()
+    [9] IEnumVARIANT* get__NewEnum()
+    implements IDispatch
+
+== dispatch IXboxEventInfo {85C9127A-11ED-47F2-9E87-A83058FC264A} :: 
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] XBOX_EVENT_INFO get_Info()
+    implements IDispatch
+
+== dispatch XboxEvents {420208DF-C38C-4EFB-9FC3-ACD50350941E} :: 
+    [0] void OnStdNotify(in XboxDebugEventType EventCode, in IXboxEventInfo* EventInfo)
+    [0] void OnTextNotify(in BSTR Source, in BSTR Notification)
+    implements IDispatch
+
+== interface IXboxEvents {E3C9D73F-9DF0-4B57-8CEE-05F9CA6823BE} :: 
+    [3] HRESULT OnStdNotify(in XboxDebugEventType EventCode, in IXboxEventInfo* EventInfo)
+    [4] HRESULT OnTextNotify(in BSTR Source, in BSTR Notification)
+    implements IUnknown
+
+== coclass XboxConsole {3ED2B073-99A1-42DB-80CC-295E9FFBA18F} :: Xbox Console Object
+    implements IXboxConsole
+    implements XboxEvents
+
+== coclass XboxManager {A5EB45D8-F3B6-49B9-984A-0D313AB60342} :: Xbox Manager Object
+    implements IXboxManager
+
+== coclass XboxExecutableDatabase {3151B328-4A0D-4B83-950F-6861AB6B3ECD} :: Xbox Executable Database Object
+    implements IXboxExecutableDatabase
+
+== dispatch IXboxExecutableDatabase {CB8E47BA-2673-48AF-B0C5-FD5738FFCC6B} :: Search, edit executable database file.
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] VARIANT_BOOL get_IsDirty()
+    [8] BSTR get_CurrentFileName()
+    [9] void LoadDatabase(in BSTR DatabaseFile, in VARIANT_BOOL ReadOnly, in XboxCreateDisposition CreateDisposition, in XboxShareMode ShareMode)
+    [10] void SaveDatabase(in BSTR DatabaseFile, in VARIANT_BOOL Remember)
+    [11] void CloseDatabase()
+    [12] void ResetDatabase()
+    [13] void AddExecutable(in BSTR XboxExecutablePath, in BSTR PortableExecutablePath, in BSTR SymbolPath, in BSTR PublicSymbolPath, in VARIANT_BOOL ExplictFilesOnly, in VARIANT_BOOL StoreRelativePath)
+    [14] void RemoveExecutable(in BSTR Guid)
+    [15] VARIANT_BOOL FindExecutableByGuid(in BSTR Guid, out IXboxExecutableInfo** Info)
+    [16] VARIANT_BOOL FindExecutableForSymServ(in BSTR ModuleName, in ULONG TimeDateStamp, in ULONG SizeOfImage, out IXboxExecutableInfo** Info)
+    implements IDispatch
+
+== enum XboxShareMode {00000000-0000-0000-0000-000000000000} :: 
+    ShareNone = 0
+    ShareRead = 1
+    ShareWrite = 2
+    ShareDelete = 4
+
+== dispatch IXboxExecutableInfo {978B90D1-1F44-4ADC-B992-12AF5DBE16E2} :: Information about an executable in an executable database.
+    [0] void QueryInterface(in GUID* riid, out void** ppvObj)
+    [1] ULONG AddRef()
+    [2] ULONG Release()
+    [3] void GetTypeInfoCount(out UINT* pctinfo)
+    [4] void GetTypeInfo(in UINT itinfo, in ULONG lcid, out void** pptinfo)
+    [5] void GetIDsOfNames(in GUID* riid, in char** rgszNames, in UINT cNames, in ULONG lcid, out long* rgdispid)
+    [6] void Invoke(in long dispidMember, in GUID* riid, in ULONG lcid, in USHORT wFlags, in DISPPARAMS* pdispparams, out VARIANT* pvarResult, out EXCEPINFO* pexcepinfo, out UINT* puArgErr)
+    [7] BSTR get_SymbolGuid()
+    [8] BSTR get_XboxExecutablePath()
+    [9] BSTR get_PortableExecutablePath()
+    [10] BSTR get_SymbolPath()
+    [11] BSTR get_PublicSymbolPath()
+    [12] BSTR get_ModuleName()
+    [13] ULONG get_TimeDateStamp()
+    [14] ULONG get_SizeOfImage()
+    [15] VARIANT_BOOL get_StoreRelativePath()
+    [16] BSTR get_BasePath()
+    [17] void put_BasePath(in BSTR p0)
+    [18] VARIANT_BOOL get_PropGetRelativePath()
+    [19] void put_PropGetRelativePath(in VARIANT_BOOL p0)
+    implements IDispatch

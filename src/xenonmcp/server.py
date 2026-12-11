@@ -21,6 +21,7 @@ from .commands import Commands
 from .gamepad import Gamepad, PadState
 from .plugin import PluginError, PluginGamepad, find_plugin
 from .imaging import dds_to_png, downscale, png_encode
+from .install import CopyJob, plan_copy
 from .xbdm import Connection, Xbdm, XbdmError
 
 mcp = MCPServer(
@@ -683,6 +684,55 @@ def pad_queue_clear(user: int = 0) -> dict:
 def pad_input_owner(user: int = 0) -> dict:
     """Whether controller input currently goes to the system UI (guide, dashboard) or the title."""
     return {"owner": _pad().input_process(user)}
+
+
+# ---- installs / bulk copies --------------------------------------------------------------
+
+_jobs: dict[str, CopyJob] = {}
+
+
+@tool
+def disc_install(
+    folder_name: str,
+    games_folder: str = "Hdd:\\Games",
+    source: str = "DVD:\\",
+    confirm: bool = False,
+) -> dict:
+    """Copy the root of the disc in the drive (or any console folder given as source) to
+    games_folder\\folder_name, as a background job. Returns a job_id; poll copy_status.
+
+    Checks first, and refuses if any fails: folder_name and every file name are valid FATX names
+    (no ':' and similar, at most 42 characters), the console drive has room for the whole copy, and
+    this PC has room to stage the largest file. Files travel through this PC one at a time
+    (XBDM has no console-side copy), and each file's size is verified on the console.
+    """
+    _require(confirm, "Installing to the console")
+    x, c = _session()
+    job = plan_copy(c, source, games_folder, folder_name)
+    _jobs[job.id] = job
+    threading.Thread(target=job.run, args=(c, x.receive_file, x.send_file), daemon=True,
+                     name=f"copy-{job.id}").start()
+    return {"job_id": job.id, "dest": job.dest, "files": job.total_files,
+            "bytes": job.total_bytes, "note": "running in the background; poll copy_status"}
+
+
+@tool
+def copy_status(job_id: str | None = None) -> dict | list:
+    """Progress of a disc_install job (percent, throughput, ETA, errors); all jobs when job_id is omitted."""
+    if job_id is None:
+        return [j.status() for j in _jobs.values()]
+    if job_id not in _jobs:
+        raise ValueError(f"no job {job_id}")
+    return _jobs[job_id].status()
+
+
+@tool
+def copy_cancel(job_id: str) -> dict:
+    """Stop a disc_install job after the file in progress. Files already copied stay on the console."""
+    if job_id not in _jobs:
+        raise ValueError(f"no job {job_id}")
+    _jobs[job_id].cancel()
+    return {"job_id": job_id, "state": "cancelling"}
 
 
 # ---- raw ----------------------------------------------------------------------------------

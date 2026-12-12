@@ -118,6 +118,15 @@ class Commands:
                 return "rebooting (connection closed by console)"
             raise
 
+    def shutdown(self) -> str:
+        """Power off. Only community XBDM builds for jailbroken consoles have this command."""
+        try:
+            return self.send("shutdown").text
+        except XbdmError as e:
+            if e.hr == XBDM_CONNECTIONLOST:  # the console dropped the link because it is powering off
+                return "shutting down (connection closed by console)"
+            raise
+
     def net_addresses(self) -> dict:
         out: dict = {}
         for key, cmd in [("debug", "getnetaddrs"), ("alt", "altaddr")]:

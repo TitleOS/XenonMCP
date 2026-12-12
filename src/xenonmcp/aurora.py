@@ -96,20 +96,29 @@ class NovaClient:
         self.request("POST", path, form=form)
 
 
+class AuroraUnavailable(AuroraError):
+    """Aurora did not carry out the command (not running, or it refused), so another route is safe to try."""
+
+
 FTP_SITE_COMMANDS = {"reboot": "REBOOT", "shutdown": "SHUTDOWN", "restart_aurora": "RESTART"}
 
 
 def ftp_site(cfg: AuroraConfig, action: str) -> str:
     if action not in FTP_SITE_COMMANDS:
         raise ValueError(f"action must be one of {sorted(FTP_SITE_COMMANDS)}")
+    sent = False
     try:
         with ftplib.FTP(timeout=TIMEOUT) as ftp:
             ftp.connect(cfg.host, cfg.ftp_port)
             ftp.login(cfg.ftp_user, cfg.ftp_password)
+            sent = True
             return ftp.sendcmd(f"SITE {FTP_SITE_COMMANDS[action]}")
     except (ftplib.all_errors) as e:  # type: ignore[misc]
-        # A reboot/shutdown can drop the link before the reply; report it, don't hide it.
-        raise AuroraError(f"Aurora FTP SITE {FTP_SITE_COMMANDS[action]} failed: {e}") from e
+        # A reboot/shutdown can drop the link before the reply; report it, don't hide it. Once the command
+        # is sent, only an FTP error reply proves that it did not run.
+        refused = isinstance(e, (ftplib.error_perm, ftplib.error_temp))
+        kind = AuroraUnavailable if refused or not sent else AuroraError
+        raise kind(f"Aurora FTP SITE {FTP_SITE_COMMANDS[action]} failed: {e}") from e
 
 
 SECRET_FIELDS = {"cpukey", "dvdkey"}  # per-console keys NOVA's /system returns in clear text

@@ -16,7 +16,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from pydantic import BaseModel, Field
 from mcp.server.mcpserver.exceptions import ToolError
 
-from .aurora import Aurora, AuroraConfig, AuroraError, bmp_to_rgb
+from .aurora import Aurora, AuroraConfig, AuroraError, AuroraUnavailable, bmp_to_rgb
 from .commands import Commands
 from .gamepad import Gamepad, PadState
 from .plugin import PluginError, PluginGamepad, find_plugin
@@ -368,16 +368,38 @@ def aurora_pause_title(paused: bool, confirm: bool = False) -> dict:
     return {"paused": paused}
 
 
+def _xbdm_power(action: str) -> str:
+    """Reboot or shut down over XBDM, on a fresh connection.
+
+    A lost connection counts as success for these commands, so a stale cached one would look like it worked.
+    """
+    cmds = _cmds()
+    assert _conn is not None
+    _conn.close()
+    try:
+        return cmds.shutdown() if action == "shutdown" else cmds.reboot(None, None, False, False, False)
+    finally:
+        _conn.close()
+
+
 @tool
 def aurora_power(action: str, confirm: bool = False) -> dict:
     """Reboot, shut down, or restart Aurora itself, via Aurora's FTP server.
+
+    Aurora's server is down while a game is running. Reboot and shutdown then go through the XBDM plugin
+    if it is loaded, and the game loses anything unsaved. restart_aurora has no such fallback.
 
     action: 'reboot', 'shutdown' or 'restart_aurora'. On a Bad Update console a reboot or shutdown
     removes the exploit until it is run again.
     """
     _require(confirm, f"Power action '{action}'")
     t = _current_target()
-    out = {"result": _aurora_client().power(action)}
+    try:
+        out = {"result": _aurora_client().power(action), "via": "aurora"}
+    except AuroraUnavailable as e:
+        if action not in ("reboot", "shutdown") or not t.has_xbdm:
+            raise
+        out = {"result": _xbdm_power(action), "via": "xbdm", "aurora_error": str(e)}
     if t.variant == "bad_update" and action in ("reboot", "shutdown"):
         out["note"] = "Bad Update is not persistent: rerun the exploit after the console comes back"
     return out

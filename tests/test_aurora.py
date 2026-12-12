@@ -1,4 +1,5 @@
 import asyncio
+import ftplib
 import io
 import json
 import struct
@@ -145,3 +146,99 @@ def test_console_keys_only_with_confirm(monkeypatch):
     res = asyncio.run(server.mcp.call_tool("aurora_console_keys", {"confirm": True}))
     text = res.content[0].text
     assert '"cpukey": "AA"' in text and '"dvdkey": "BB"' in text
+
+
+class FakeFtp:
+    """Stands in for ftplib.FTP; `fail` names the step that raises `error`."""
+
+    fail, error = None, None
+
+    def __init__(self, timeout=None):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def _step(self, name):
+        if name == self.fail:
+            raise self.error
+
+    def connect(self, *a):
+        self._step("connect")
+
+    def login(self, *a):
+        self._step("login")
+
+    def sendcmd(self, cmd):
+        self._step("sendcmd")
+        return "200 ok"
+
+
+class FakeConn:
+    def __init__(self, error=None):
+        self.log, self.error = [], error
+
+    def close(self):
+        self.log.append("close")
+
+    def send(self, cmd):
+        self.log.append(cmd)
+        raise self.error
+
+
+def power(monkeypatch, action, fail=None, error=None, plugin=True, hr=None):
+    import xenonmcp.server as server
+    from xenonmcp.commands import Commands
+    from xenonmcp.protocol import XbdmError
+    from xenonmcp.xbdm import XBDM_CONNECTIONLOST
+
+    monkeypatch.setattr(FakeFtp, "fail", fail)
+    monkeypatch.setattr(FakeFtp, "error", error)
+    monkeypatch.setattr("xenonmcp.aurora.ftplib.FTP", FakeFtp)
+    conn = FakeConn(XbdmError(XBDM_CONNECTIONLOST if hr is None else hr, "x", action))
+    monkeypatch.setattr(server, "_target", server.Target("10.0.0.5", "jailbroken", "bad_update", plugin))
+    monkeypatch.setattr(server, "_aurora", None)
+    monkeypatch.setattr(server, "_conn", conn)
+    monkeypatch.setattr(server, "_cmds", lambda: Commands(conn.send))
+    call = server.mcp.call_tool("aurora_power", {"action": action, "confirm": True})
+    return conn, lambda: asyncio.run(call)
+
+
+def test_power_prefers_aurora(monkeypatch):
+    conn, run = power(monkeypatch, "shutdown")
+    assert '"aurora"' in str(run().content[0].text)
+    assert conn.log == []
+
+
+@pytest.mark.parametrize("action,cmd", [("shutdown", "shutdown"), ("reboot", "magicboot")])
+def test_power_falls_back_to_xbdm_on_a_fresh_connection(monkeypatch, action, cmd):
+    conn, run = power(monkeypatch, action, "connect", TimeoutError("timed out"))
+    assert '"xbdm"' in str(run().content[0].text)
+    assert conn.log == ["close", cmd, "close"]
+
+
+def test_power_falls_back_when_aurora_refuses(monkeypatch):
+    conn, run = power(monkeypatch, "shutdown", "sendcmd", ftplib.error_perm("500 unknown"))
+    run()
+    assert "shutdown" in conn.log
+
+
+@pytest.mark.parametrize("kw", [
+    dict(action="shutdown", fail="sendcmd", error=EOFError("dropped")),  # may already have taken effect
+    dict(action="restart_aurora", fail="connect", error=TimeoutError("timed out")),
+    dict(action="shutdown", fail="connect", error=TimeoutError("timed out"), plugin=False),
+])
+def test_power_does_not_fall_back(monkeypatch, kw):
+    conn, run = power(monkeypatch, **kw)
+    with pytest.raises(Exception, match="Aurora FTP SITE"):
+        run()
+    assert conn.log == []
+
+
+def test_power_reports_xbdm_failure(monkeypatch):
+    _, run = power(monkeypatch, "shutdown", "connect", TimeoutError("timed out"), hr=0x82DA0007)
+    with pytest.raises(Exception, match="82DA0007"):
+        run()
